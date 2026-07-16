@@ -1,0 +1,143 @@
+import type { CollectionConfig } from 'payload'
+import { lexicalEditor } from '@payloadcms/richtext-lexical'
+
+export const Tasks: CollectionConfig = {
+  slug: 'tasks',
+  admin: {
+    useAsTitle: 'title',
+  },
+  access: {
+    read: ({ req: { user } }) => Boolean(user),
+    create: ({ req: { user } }) => Boolean(user),
+    update: ({ req: { user } }) => Boolean(user),
+    delete: ({ req: { user } }) => Boolean(user),
+  },
+  endpoints: [
+    {
+      path: '/seed-bulk-tasks',
+      method: 'get',
+      handler: async (req) => {   
+        const payload = req.payload
+
+        // 1. Database se saare users ko pull kiya
+        const usersResult = await payload.find({
+          collection: 'users',
+          limit: 50,
+        })
+        
+        const users = usersResult.docs
+
+        if (users.length === 0) {
+          return Response.json({ error: 'Pehle users seed karo bhai!' }, { status: 400 })
+        }
+
+        const statuses = ['todo', 'in-progress', 'done']
+
+        // 2. Loop chalakar 30 dynamic tasks inject karenge (Clean Text Format)
+        for (let i = 1; i <= 30; i++) {
+          const randomUser = users[Math.floor(Math.random() * users.length)]
+          const randomStatus = statuses[Math.floor(Math.random() * statuses.length)]
+
+          await payload.create({
+            collection: 'tasks',
+            data: {
+              title: `Automated Task No. ${i}: Optimize System Operations`,
+              status: randomStatus as 'todo' | 'in-progress' | 'done',
+              assignedTo: randomUser.id,
+              // Lexical dynamic structure standard clean implementation:
+              description: {
+                root: {
+                  type: 'root',
+                  children: [
+                    {
+                      type: 'paragraph',
+                      children: [
+                        {
+                          text: `This is an automated description for task number ${i}.`,
+                        },
+                      ],
+                      direction: 'ltr',
+                      format: '',
+                      indent: 0,
+                      version: 1,
+                    },
+                  ],
+                  direction: 'ltr',
+                  format: '',
+                  indent: 0,
+                  version: 1,
+                },
+              },
+            },
+          })
+        }
+
+        return Response.json({ message: '30 Dynamic Tasks successfully generated and assigned! 🎯' })
+      },
+    },
+    // Tasks.ts ke endpoints array ke andar, seed-bulk-tasks ke niche:
+{
+ path: '/mark-all-done',
+ method: 'post',
+ handler: async (req) => {
+   const payload = req.payload
+   
+   // 1. Request body se userId nikalte hain
+   const body = await req.json?.() as { userId?: string | number }
+   const userId = body?.userId
+
+   if (!userId) {
+     return Response.json({ error: 'userId bhejna zaroori hai bhai!' }, { status: 400 })
+   }
+
+   // 2. Database mein mass update query chalayenge
+   const updatedTasks = await payload.update({
+     collection: 'tasks',
+     where: {
+       and: [
+         { assignedTo: { equals: userId } },
+         { status: { not_equals: 'done' } }
+       ]
+     },
+     data: {
+       status: 'done',
+     },
+   })
+
+   return Response.json({ 
+     message: `User ke pending tasks successfully close ho gaye!`,
+     updatedCount: updatedTasks.docs.length 
+   })
+ },
+},
+  ],
+  fields: [
+    {
+      name: 'title',
+      type: 'text',
+      required: true,
+    },
+    {
+      name: 'description',
+      type: 'richText',
+      editor: lexicalEditor({}),
+    },
+    {
+      name: 'status',
+      type: 'select',
+      defaultValue: 'todo',
+      options: [
+        { label: 'To Do', value: 'todo' },
+        { label: 'In Progress', value: 'in-progress' },
+        { label: 'Done', value: 'done' },
+      ],
+      required: true,
+    },
+    {
+      name: 'assignedTo',
+      type: 'relationship',
+      relationTo: 'users',
+      hasMany: false,
+    },
+  ],
+}
