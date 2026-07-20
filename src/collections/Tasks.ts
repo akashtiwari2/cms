@@ -16,7 +16,7 @@ export const Tasks: CollectionConfig = {
     {
       path: '/seed-bulk-tasks',
       method: 'get',
-      handler: async (req) => {   
+      handler: async (req) => {
         const payload = req.payload
 
         // 1. Database se saare users ko pull kiya
@@ -24,7 +24,7 @@ export const Tasks: CollectionConfig = {
           collection: 'users',
           limit: 50,
         })
-        
+
         const users = usersResult.docs
 
         if (users.length === 0) {
@@ -32,11 +32,27 @@ export const Tasks: CollectionConfig = {
         }
 
         const statuses = ['todo', 'in-progress', 'done']
+        const priorities = ['low', 'medium', 'high']
+        type TagType = 'bug' | 'feature' | 'documentation' | 'testing' | 'refactor'
+        const sampleTags: TagType[][] = [
+          ['bug'],
+          ['feature'],
+          ['documentation'],
+          ['refactor'],
+          ['testing'],
+        ]
 
         // 2. Loop chalakar 30 dynamic tasks inject karenge (Clean Text Format)
         for (let i = 1; i <= 30; i++) {
           const randomUser = users[Math.floor(Math.random() * users.length)]
           const randomStatus = statuses[Math.floor(Math.random() * statuses.length)]
+          const randomPriority = priorities[Math.floor(Math.random() * priorities.length)]
+          const randomTags = sampleTags[Math.floor(Math.random() * sampleTags.length)]
+          const randomEstimatedHours = Math.floor(Math.random() * 8) + 1
+          const completedAt = randomStatus === 'done' ? new Date().toISOString() : null
+          const dueDate = new Date(
+            Date.now() + Math.random() * 10 * 24 * 60 * 60 * 1000,
+          ).toISOString()
 
           await payload.create({
             collection: 'tasks',
@@ -44,6 +60,12 @@ export const Tasks: CollectionConfig = {
               title: `Automated Task No. ${i}: Optimize System Operations`,
               status: randomStatus as 'todo' | 'in-progress' | 'done',
               assignedTo: randomUser.id,
+              priority: randomPriority as 'low' | 'medium' | 'high',
+              tags: randomTags,
+              estimatedHours: randomEstimatedHours,
+              dueDate,
+              completedAt,
+              isArchived: false,
               // Lexical dynamic structure standard clean implementation:
               description: {
                 root: {
@@ -72,44 +94,44 @@ export const Tasks: CollectionConfig = {
           })
         }
 
-        return Response.json({ message: '30 Dynamic Tasks successfully generated and assigned! 🎯' })
+        return Response.json({
+          message: '30 Dynamic Tasks successfully generated and assigned! 🎯',
+        })
       },
     },
     // Tasks.ts ke endpoints array ke andar, seed-bulk-tasks ke niche:
-{
- path: '/mark-all-done',
- method: 'post',
- handler: async (req) => {
-   const payload = req.payload
-   
-   // 1. Request body se userId nikalte hain
-   const body = await req.json?.() as { userId?: string | number }
-   const userId = body?.userId
+    {
+      path: '/mark-all-done',
+      method: 'post',
+      handler: async (req) => {
+        const payload = req.payload
 
-   if (!userId) {
-     return Response.json({ error: 'userId bhejna zaroori hai bhai!' }, { status: 400 })
-   }
+        // 1. Request body se userId nikalte hain
+        const body = (await req.json?.()) as { userId?: string | number }
+        const userId = body?.userId
 
-   // 2. Database mein mass update query chalayenge
-   const updatedTasks = await payload.update({
-     collection: 'tasks',
-     where: {
-       and: [
-         { assignedTo: { equals: userId } },
-         { status: { not_equals: 'done' } }
-       ]
-     },
-     data: {
-       status: 'done',
-     },
-   })
+        if (!userId) {
+          return Response.json({ error: 'userId bhejna zaroori hai bhai!' }, { status: 400 })
+        }
 
-   return Response.json({ 
-     message: `User ke pending tasks successfully close ho gaye!`,
-     updatedCount: updatedTasks.docs.length 
-   })
- },
-},
+        // 2. Database mein mass update query chalayenge
+        const updatedTasks = await payload.update({
+          collection: 'tasks',
+          where: {
+            and: [{ assignedTo: { equals: userId } }, { status: { not_equals: 'done' } }],
+          },
+          data: {
+            status: 'done',
+            completedAt: new Date().toISOString(),
+          },
+        })
+
+        return Response.json({
+          message: `User ke pending tasks successfully close ho gaye!`,
+          updatedCount: updatedTasks.docs.length,
+        })
+      },
+    },
   ],
   fields: [
     {
@@ -138,6 +160,40 @@ export const Tasks: CollectionConfig = {
       type: 'relationship',
       relationTo: 'users',
       hasMany: false,
+    },
+    {
+      name: 'priority',
+      type: 'select',
+      defaultValue: 'medium',
+      options: [
+        { label: 'Low', value: 'low' },
+        { label: 'Medium', value: 'medium' },
+        { label: 'High', value: 'high' },
+      ],
+      required: true,
+    },
+    {
+      name: 'dueDate',
+      type: 'date',
+    },
+    {
+      name: 'tags',
+      type: 'select',
+      hasMany: true,
+      options: ['bug', 'feature', 'documentation', 'testing', 'refactor'],
+    },
+    {
+      name: 'estimatedHours',
+      type: 'number',
+    },
+    {
+      name: 'completedAt',
+      type: 'date',
+    },
+    {
+      name: 'isArchived',
+      type: 'checkbox',
+      defaultValue: false,
     },
   ],
 }
