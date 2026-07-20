@@ -12,6 +12,24 @@ export const Tasks: CollectionConfig = {
     update: ({ req: { user } }) => Boolean(user),
     delete: ({ req: { user } }) => Boolean(user),
   },
+  hooks: {
+    beforeChange: [
+      ({ data, operation, originalDoc }) => {
+        if (operation === 'create') {
+          if (data.status === 'done') {
+            data.completedAt = new Date().toISOString()
+          }
+        } else if (operation === 'update') {
+          if (data.status && data.status === 'done' && originalDoc?.status !== 'done') {
+            data.completedAt = new Date().toISOString()
+          } else if (data.status && data.status !== 'done' && originalDoc?.status === 'done') {
+            data.completedAt = null
+          }
+        }
+        return data
+      },
+    ],
+  },
   endpoints: [
     {
       path: '/seed-bulk-tasks',
@@ -175,6 +193,7 @@ export const Tasks: CollectionConfig = {
     {
       name: 'dueDate',
       type: 'date',
+      required: true,
     },
     {
       name: 'tags',
@@ -185,10 +204,20 @@ export const Tasks: CollectionConfig = {
     {
       name: 'estimatedHours',
       type: 'number',
+      min: 1,
+      max: 24,
+      defaultValue: 1,
     },
     {
       name: 'completedAt',
       type: 'date',
+      admin: {
+        readOnly: true,
+      },
+      access: {
+        create: () => false,
+        update: () => false,
+      },
     },
     {
       name: 'isArchived',
