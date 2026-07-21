@@ -168,11 +168,12 @@ export interface Task {
   status: 'todo' | 'in-progress' | 'done';
   assignedTo?: (number | null) | User;
   priority: 'low' | 'medium' | 'high';
-  dueDate?: string | null;
+  dueDate: string;
   tags?: ('bug' | 'feature' | 'documentation' | 'testing' | 'refactor')[] | null;
   estimatedHours?: number | null;
   completedAt?: string | null;
   isArchived?: boolean | null;
+  createdBy?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -288,6 +289,7 @@ export interface TasksSelect<T extends boolean = true> {
   estimatedHours?: T;
   completedAt?: T;
   isArchived?: T;
+  createdBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -63,13 +63,15 @@ export const Tasks: CollectionConfig = {
         // 2. Loop chalakar 30 dynamic tasks inject karenge (Clean Text Format)
         for (let i = 1; i <= 30; i++) {
           const randomUser = users[Math.floor(Math.random() * users.length)]
+          const randomCreator = users[Math.floor(Math.random() * users.length)]
           const randomStatus = statuses[Math.floor(Math.random() * statuses.length)]
           const randomPriority = priorities[Math.floor(Math.random() * priorities.length)]
           const randomTags = sampleTags[Math.floor(Math.random() * sampleTags.length)]
           const randomEstimatedHours = Math.floor(Math.random() * 8) + 1
           const completedAt = randomStatus === 'done' ? new Date().toISOString() : null
+          const randomDaysInFuture = Math.floor(Math.random() * 15) + 1
           const dueDate = new Date(
-            Date.now() + Math.random() * 10 * 24 * 60 * 60 * 1000,
+            Date.now() + randomDaysInFuture * 24 * 60 * 60 * 1000,
           ).toISOString()
 
           await payload.create({
@@ -78,6 +80,7 @@ export const Tasks: CollectionConfig = {
               title: `Automated Task No. ${i}: Optimize System Operations`,
               status: randomStatus as 'todo' | 'in-progress' | 'done',
               assignedTo: randomUser.id,
+              createdBy: randomCreator.id,
               priority: randomPriority as 'low' | 'medium' | 'high',
               tags: randomTags,
               estimatedHours: randomEstimatedHours,
@@ -223,6 +226,18 @@ export const Tasks: CollectionConfig = {
       name: 'isArchived',
       type: 'checkbox',
       defaultValue: false,
+      admin: {
+        hidden: true,
+      },
+      access: {
+        create: () => false,
+        update: () => false,
+      },
+    },
+    {
+      name: 'createdBy',
+      type: 'relationship',
+      relationTo: 'users',
     },
   ],
 }
